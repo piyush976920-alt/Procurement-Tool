@@ -1,51 +1,61 @@
-import { useEffect } from "react";
+import React from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { RoleProvider, useRole } from "@/lib/RoleContext";
+import RoleSelect from "@/pages/RoleSelect";
+import AppShell from "@/components/AppShell";
+import Dashboard from "@/pages/Dashboard";
+import ItemsPage from "@/pages/ItemsPage";
+import VendorsPage from "@/pages/VendorsPage";
+import { MRListPage, MRFormPage, MRDetailPage } from "@/pages/MRPages";
+import { PRListPage, PRFormPage, PRDetailPage } from "@/pages/PRPages";
+import { RFQListPage, RFQFormPage, RFQDetailPage } from "@/pages/RFQPages";
+import { POListPage, POFormPage, PODetailPage } from "@/pages/POPages";
+import { GRNListPage, GRNFormPage } from "@/pages/GRNPages";
+import ReportsPage from "@/pages/ReportsPage";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
+const Protected = ({ children }) => {
+  const { role } = useRole();
+  if (!role) return <Navigate to="/" replace />;
+  return children;
 };
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<RoleSelect />} />
+      <Route element={<Protected><AppShell /></Protected>}>
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/items" element={<ItemsPage />} />
+        <Route path="/vendors" element={<VendorsPage />} />
+        <Route path="/mr" element={<MRListPage />} />
+        <Route path="/mr/new" element={<MRFormPage />} />
+        <Route path="/mr/:id" element={<MRDetailPage />} />
+        <Route path="/pr" element={<PRListPage />} />
+        <Route path="/pr/new" element={<PRFormPage />} />
+        <Route path="/pr/:id" element={<PRDetailPage />} />
+        <Route path="/rfq" element={<RFQListPage />} />
+        <Route path="/rfq/new" element={<RFQFormPage />} />
+        <Route path="/rfq/:id" element={<RFQDetailPage />} />
+        <Route path="/po" element={<POListPage />} />
+        <Route path="/po/new" element={<POFormPage />} />
+        <Route path="/po/:id" element={<PODetailPage />} />
+        <Route path="/grn" element={<GRNListPage />} />
+        <Route path="/grn/new" element={<GRNFormPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
 
 function App() {
   return (
     <div className="App">
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
+        <RoleProvider>
+          <AppRoutes />
+        </RoleProvider>
       </BrowserRouter>
     </div>
   );
