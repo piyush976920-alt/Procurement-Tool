@@ -1,0 +1,89 @@
+{
+  "theme": "light",
+  "archetype": "4 (Swiss & High-Contrast)",
+  "typography": {
+    "heading_font": "Cabinet Grotesk",
+    "body_font": "IBM Plex Sans",
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tighter font-black text-slate-900",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight font-bold text-slate-900",
+      "h3": "text-xl sm:text-2xl font-semibold text-slate-800",
+      "h4": "text-lg sm:text-xl font-semibold text-slate-800",
+      "body": "text-base leading-relaxed text-slate-700",
+      "small_label": "text-xs font-semibold tracking-[0.2em] uppercase text-slate-500"
+    }
+  },
+  "colors": {
+    "background": "#FFFFFF",
+    "surface": "#F9FAFB",
+    "surface_hover": "#F3F4F6",
+    "border": "#E5E7EB",
+    "primary": "#002FA7",
+    "primary_hover": "#002280",
+    "primary_foreground": "#FFFFFF",
+    "secondary": "#111827",
+    "secondary_foreground": "#FFFFFF",
+    "accent_red": "#E02424",
+    "accent_yellow": "#FACA15",
+    "accent_green": "#057A55"
+  },
+  "layout_spacing": {
+    "dashboard_grid": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4",
+    "container_padding": "p-6 sm:p-8",
+    "card_radius": "rounded-none sm:rounded-sm",
+    "general_strategy": "Control Room Grid. Dense, strict hierarchy, F-pattern scanning. Collapsible sidebars. 1px borders, minimal shadows."
+  },
+  "component_strategies": {
+    "buttons": "Square or rounded-sm edges. High contrast. Primary uses International Klein Blue. Hover state strictly lighter hue. Never use transparent without explicit text color.",
+    "cards": "Flat background, 1px border-slate-200. No shadow by default. Hover adds slight lift and shadow-md.",
+    "tables": "High density. Sticky headers, auto-expandable columns. 1px bottom borders. Hover on row shows actions.",
+    "forms": "Multi-row line items for MR/PR/PO. Shadcn inputs with focus:ring-2 focus:ring-primary. Labels must be uppercase and tracked out.",
+    "status_badges": "Sharp rectangular boxes with solid 1px border. Vivid colors for semantic meaning (Red=Rejected, Yellow=Pending, Green=Approved)."
+  },
+  "motion_interactions": {
+    "hover": "Explicit text and bg color shifts. e.g., hover:bg-slate-100 hover:text-slate-900",
+    "transitions": "transition-all duration-200 ease-in-out",
+    "focus": "High contrast focus rings. focus:ring-2 focus:ring-primary focus:outline-none"
+  },
+  "icons": {
+    "library": "@phosphor-icons/react",
+    "style": "Duotone or bold depending on emphasis. Used for high density UI.",
+    "installation": "yarn add @phosphor-icons/react"
+  },
+  "image_urls": {
+    "login_background": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/659e5e00-32d8-477e-9b4f-4627895169b1/images/b559890c4dd8e80398c9157868978a030259a0c250ad53ff0d9c3f09aa735a50.png",
+      "description": "Abstract minimalist Swiss design background, high contrast monochrome for login."
+    },
+    "role_selection_warehouse": {
+      "url": "https://images.unsplash.com/photo-1771530789155-b1f03fbf82b5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBtaW5pbWFsaXN0JTIwbG9naXN0aWNzJTIwd2FyZWhvdXNlJTIwaW50ZXJpb3J8ZW58MHx8fHwxNzc3NDU1NTg4fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Warehouse interior used as secondary background or hero image for Vendor role."
+    },
+    "avatars": [
+      {
+        "url": "https://images.unsplash.com/photo-1758691737605-69a0e78bd193?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjBjb3Jwb3JhdGUlMjBvZmZpY2UlMjBoZWFkc2hvdHxlbnwwfHx8fDE3Nzc0NTU1NjR8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Approver / Admin female"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1758518729314-b02874db8c37?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHw0fHxwcm9mZXNzaW9uYWwlMjBjb3Jwb3JhdGUlMjBvZmZpY2UlMjBoZWFkc2hvdHxlbnwwfHx8fDE3Nzc0NTU1NjR8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Procurement Officer male"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1548600983-a171dced97f5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHwyfHxwcm9mZXNzaW9uYWwlMjBjb3Jwb3JhdGUlMjBvZmZpY2UlMjBoZWFkc2hvdHxlbnwwfHx8fDE3Nzc0NTU1NjR8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Vendor representative male"
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "DO NOT use Inter font. Use Cabinet Grotesk for headings and IBM Plex Sans for body. Add these via Google Fonts or Fontsource in the React application.",
+    "Implement the Swiss & High-Contrast Archetype: mostly monochrome UI with sharp 1px borders, minimal corner radiuses (max rounded-sm), and high-contrast accent colors like International Klein Blue (#002FA7).",
+    "Construct the multi-role login page strictly using the provided image URLs.",
+    "For the dashboard, use the Control Room Grid. Pack data densely but logically. Avoid large empty spaces. Use Recharts for analytics (Spend by Category, etc).",
+    "Procurement tables (MR, PR, PO, RFQ) must support multi-row data entry. Use Shadcn Table but customize it to have sticky headers and compact spacing.",
+    "Implement AI assistant panel as a collapsible right sidebar or a floating bottom-right stark rectangular chat window.",
+    "Include data-testid on all interactive elements (buttons, inputs, tabs, row actions).",
+    "Provide clear side-by-side comparison UI for RFQ vendor quotes.",
+    "Avoid Shadcn 'Card' overuse. Sometimes just a bordered div (border-slate-200) with proper padding (p-6) is cleaner.",
+    "Use .js/.jsx extensions for all React components."
+  ]
+}
