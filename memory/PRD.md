@@ -30,9 +30,16 @@
 Atomic counters via MongoDB: `MR-XXXX`, `PR-XXXX`, `RFQ-XXXX`, `PO-XXXX`, `GRN-XXXX`
 
 ## Implementation Status (Feb 2026)
-- ✅ Backend (server.py): all CRUD + workflow + dashboard + AI endpoints — 100% pytest pass
-- ✅ Frontend: 18 pages, role-based sidebar, light Swiss design
-- ✅ Auto-seed on first load (8 items, 5 vendors, 1 each of MR/PR/RFQ/PO with 2 quotes)
+- ✅ Backend (server.py): all CRUD + workflow + dashboard + AI endpoints — 100% pytest pass (28/28)
+- ✅ Frontend: 22 pages, role-based sidebar, light Swiss design
+- ✅ Auto-seed on first load (8 items, 5 vendors, 4 approval rules, 3 budgets, sample MR/PR/RFQ/PO with quotes)
+
+## Iteration 2 (Feb 2026) — Enhancements
+- ✅ **Resend Email + Vendor Magic Link**: `/api/rfqs/{id}/send-emails` sends invitations with tokenized links; `/vendor-portal?token=…` public route; vendor verifies, sees own RFQs, submits quotes
+- ✅ **Configurable Approval Matrix**: Admin CRUD at `/approval-matrix`; rules support scope (ALL/DEPARTMENT/CATEGORY), amount range, multi-stage (Approver/Department Head/Finance/CFO/etc); PR `/submit` auto-builds pipeline; `/decide` advances stages
+- ✅ **Budgets**: Admin CRUD at `/budgets`; scope (Department/Cost Center/Category) × period (Monthly/Quarterly/Yearly); utilization computed from POs; PR creation populates `budget_check`; banner on PR detail shows within/exceeds budget
+- ✅ **Three-way Matching**: Invoice entity with `/match` endpoint cross-references PO ↔ GRN ↔ Invoice with configurable tolerance; line-level + total-level variance reporting
+- ✅ **PDF Export**: Server-side reportlab generates branded PO and GRN PDFs at `/api/pos/{id}/pdf` and `/api/grns/{id}/pdf`
 
 ## Known Minor Items (P2)
 - AI panel UI: minor visual race in automation test (works in real browser)
