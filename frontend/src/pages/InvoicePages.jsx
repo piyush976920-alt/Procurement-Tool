@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
-import { api, fmtMoney, fmtDate } from "../lib/procurement";
-import { PageHeader, Section, Btn, Input, Label, Textarea, EmptyState } from "../components/UI";
+import { useNavigate, useParams, Link, useSearchParams } from "react-router-dom";
+import { api, fmtMoney, fmtMoneyDetailed, fmtDate, CURRENCIES } from "../lib/procurement";
+import { PageHeader, Section, Btn, Input, Select, Label, Textarea, EmptyState } from "../components/UI";
 import { StatusBadge } from "../components/StatusBadge";
+import { AuditTimeline } from "./AuditLogPage";
 import { Plus, X, ArrowLeft, CheckCircle, XCircle, CurrencyDollar } from "@phosphor-icons/react";
 import { toast, Toaster } from "sonner";
 
@@ -174,8 +175,10 @@ export function InvoiceDetailPage() {
         <Detail label="PO Reference" val={inv.po_no}/>
         <Detail label="Invoice Date" val={fmtDate(inv.invoice_date)}/>
         <Detail label="Due Date" val={fmtDate(inv.due_date)}/>
-        <Detail label="Total" val={fmtMoney(inv.total_amount)}/>
+        <Detail label={`Total (${inv.currency || "USD"})`} val={fmtMoneyDetailed(inv.total_amount, inv.currency)}/>
       </div>
+
+      <AuditTimeline entityType="INVOICE" entityId={id}/>
 
       {result.lines && (
         <div className="bg-white border border-slate-200 mb-6">

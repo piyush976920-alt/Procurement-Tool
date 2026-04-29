@@ -17,6 +17,8 @@ import ApprovalMatrixPage from "@/pages/ApprovalMatrixPage";
 import BudgetsPage from "@/pages/BudgetsPage";
 import { InvoiceListPage, InvoiceFormPage, InvoiceDetailPage } from "@/pages/InvoicePages";
 import VendorPortalPage from "@/pages/VendorPortalPage";
+import AuditLogPage from "@/pages/AuditLogPage";
+import EmailTemplatesPage from "@/pages/EmailTemplatesPage";
 
 const Protected = ({ children }) => {
   const { role } = useRole();
@@ -52,6 +54,8 @@ function AppRoutes() {
         <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
         <Route path="/budgets" element={<BudgetsPage />} />
         <Route path="/approval-matrix" element={<ApprovalMatrixPage />} />
+        <Route path="/email-templates" element={<EmailTemplatesPage />} />
+        <Route path="/audit-log" element={<AuditLogPage />} />
         <Route path="/reports" element={<ReportsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

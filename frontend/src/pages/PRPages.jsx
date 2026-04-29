@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, fmtMoney, fmtDate } from "../lib/procurement";
+import { api, fmtMoney, fmtMoneyDetailed, fmtDate, CURRENCIES } from "../lib/procurement";
 import { useRole } from "../lib/RoleContext";
 import { PageHeader, Section, Btn, Input, Select, Label, Textarea, EmptyState } from "../components/UI";
 import { StatusBadge } from "../components/StatusBadge";
 import LineItemsEditor from "../components/LineItemsEditor";
+import { AuditTimeline } from "./AuditLogPage";
 import { Plus, ArrowRight, ArrowLeft } from "@phosphor-icons/react";
 import { toast, Toaster } from "sonner";
 
@@ -68,7 +69,8 @@ export function PRFormPage() {
   const [items, setItems] = useState([]);
   const [catalog, setCatalog] = useState([]);
   const [form, setForm] = useState({
-    title: "", requester: userName || "", department: "Engineering", category: "IT Hardware", cost_center: "", notes: "", mr_ref: mrRef || null
+    title: "", requester: userName || "", department: "Engineering", category: "IT Hardware",
+    cost_center: "", currency: "USD", notes: "", mr_ref: mrRef || null
   });
 
   useEffect(() => {
@@ -108,11 +110,16 @@ export function PRFormPage() {
           </Select>
         </div>
         <div><Label>Cost Center</Label><Input value={form.cost_center} onChange={(e) => setForm({...form, cost_center: e.target.value})} placeholder="(optional)"/></div>
+        <div><Label>Currency</Label>
+          <Select value={form.currency} onChange={(e) => setForm({...form, currency: e.target.value})} data-testid="pr-currency">
+            {CURRENCIES.map(c => <option key={c}>{c}</option>)}
+          </Select>
+        </div>
         <div className="col-span-2"><Label>MR Reference</Label><Input value={form.mr_ref || ""} onChange={(e) => setForm({...form, mr_ref: e.target.value})} placeholder="(optional)"/></div>
         <div className="col-span-2"><Label>Notes</Label><Textarea rows="3" value={form.notes} onChange={(e) => setForm({...form, notes: e.target.value})}/></div>
       </div>
 
-      <LineItemsEditor items={items} setItems={setItems} catalog={catalog}/>
+      <LineItemsEditor items={items} setItems={setItems} catalog={catalog} currency={form.currency}/>
     </Section>
   );
 }
@@ -164,8 +171,10 @@ export function PRDetailPage() {
         <Detail label="Requester" val={pr.requester}/>
         <Detail label="Department" val={pr.department}/>
         <Detail label="Category" val={pr.category}/>
-        <Detail label="Total Amount" val={fmtMoney(pr.total_amount)}/>
+        <Detail label={`Total (${pr.currency || "USD"})`} val={fmtMoneyDetailed(pr.total_amount, pr.currency)}/>
       </div>
+
+      <AuditTimeline entityType="PR" entityId={id}/>
 
       {bc.applicable && (
         <div className={`border p-4 mb-6 ${bc.exceeds ? "bg-red-50 border-red-300" : "bg-emerald-50 border-emerald-300"}`}>
@@ -173,7 +182,7 @@ export function PRDetailPage() {
           <div className="text-sm">
             {bc.exceeds ? <span className="text-red-700 font-semibold">EXCEEDS BUDGET</span> : <span className="text-emerald-700 font-semibold">WITHIN BUDGET</span>}
             {" — "}
-            <span className="tnum">{fmtMoney(bc.used_after)} of {fmtMoney(bc.limit)}</span> after this PR ({fmtMoney(bc.remaining_after)} {bc.exceeds ? "over" : "remaining"})
+            <span className="tnum">{fmtMoneyDetailed(bc.used_after, pr.currency)} of {fmtMoneyDetailed(bc.limit, pr.currency)}</span> after this PR ({fmtMoneyDetailed(bc.remaining_after, pr.currency)} {bc.exceeds ? "over" : "remaining"})
           </div>
         </div>
       )}
@@ -218,12 +227,16 @@ export function PRDetailPage() {
                 <td className="font-semibold">{it.item_name}</td>
                 <td className="tnum">{it.quantity}</td>
                 <td>{it.uom}</td>
-                <td className="text-right tnum">{fmtMoney(it.unit_price)}</td>
-                <td className="text-right tnum font-semibold">{fmtMoney(it.total)}</td>
+                <td className="text-right tnum">{fmtMoneyDetailed(it.unit_price, pr.currency)}</td>
+                <td className="text-right tnum font-semibold">{fmtMoneyDetailed(it.total, pr.currency)}</td>
               </tr>
             ))}
           </tbody>
-          <tfoot><tr className="bg-slate-50"><td colSpan="5" className="text-right label-mini">Total</td><td className="text-right tnum font-display font-black">{fmtMoney(pr.total_amount)}</td></tr></tfoot>
+          <tfoot>
+            <tr className="bg-slate-50"><td colSpan="5" className="text-right label-mini">Subtotal</td><td className="text-right tnum">{fmtMoneyDetailed(pr.subtotal || 0, pr.currency)}</td></tr>
+            <tr className="bg-slate-50"><td colSpan="5" className="text-right label-mini">Tax</td><td className="text-right tnum">{fmtMoneyDetailed(pr.tax_total || 0, pr.currency)}</td></tr>
+            <tr className="bg-slate-900 text-white"><td colSpan="5" className="text-right label-mini text-amber-300">Grand Total</td><td className="text-right tnum font-display font-black">{fmtMoneyDetailed(pr.total_amount, pr.currency)}</td></tr>
+          </tfoot>
         </table>
       </div>
     </Section>

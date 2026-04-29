@@ -67,7 +67,12 @@ class LineItem(BaseModel):
     quantity: float = 1
     uom: str = "EA"
     unit_price: float = 0
-    total: float = 0
+    tax_rate: float = 0           # percentage e.g. 18
+    tax_amount: float = 0
+    total: float = 0              # gross (incl tax)
+
+
+CURRENCIES = ["USD", "EUR", "GBP", "INR", "JPY", "CAD", "AUD", "AED", "SGD"]
 
 
 class Item(BaseModel):
@@ -159,7 +164,10 @@ class PR(BaseModel):
     department: str = ""
     cost_center: str = ""
     category: str = "General"
+    currency: str = "USD"
     items: List[LineItem] = []
+    subtotal: float = 0
+    tax_total: float = 0
     total_amount: float = 0
     notes: str = ""
     status: str = "DRAFT"   # DRAFT, SUBMITTED, APPROVED, REJECTED, RFQ_ISSUED
@@ -177,6 +185,7 @@ class PRCreate(BaseModel):
     department: str = ""
     cost_center: str = ""
     category: str = "General"
+    currency: str = "USD"
     items: List[LineItem] = []
     notes: str = ""
 
@@ -233,7 +242,10 @@ class PO(BaseModel):
     vendor_id: str
     vendor_name: str = ""
     issued_by: str = ""
+    currency: str = "USD"
     items: List[LineItem] = []
+    subtotal: float = 0
+    tax_total: float = 0
     total_amount: float = 0
     delivery_address: str = ""
     expected_delivery: str = ""
@@ -249,6 +261,7 @@ class POCreate(BaseModel):
     vendor_id: str
     vendor_name: str = ""
     issued_by: str = ""
+    currency: str = "USD"
     items: List[LineItem] = []
     delivery_address: str = ""
     expected_delivery: str = ""
@@ -370,7 +383,10 @@ class Invoice(BaseModel):
     vendor_name: str = ""
     invoice_date: str = ""
     due_date: str = ""
+    currency: str = "USD"
     items: List[LineItem] = []
+    subtotal: float = 0
+    tax_total: float = 0
     total_amount: float = 0
     status: str = "PENDING"      # PENDING, MATCHED, MISMATCH, PAID
     matched_at: str = ""
@@ -384,8 +400,92 @@ class InvoiceCreate(BaseModel):
     po_ref: str
     invoice_date: str = ""
     due_date: str = ""
+    currency: Optional[str] = None
     items: List[LineItem] = []
     notes: str = ""
+
+
+# Email templates
+class EmailTemplate(BaseModel):
+    id: str = Field(default_factory=new_id)
+    code: str           # RFQ_INVITE, VENDOR_PORTAL
+    name: str
+    subject: str
+    body_html: str
+    variables: List[str] = []
+    updated_at: str = Field(default_factory=now_iso)
+
+
+class EmailTemplateUpdate(BaseModel):
+    name: str
+    subject: str
+    body_html: str
+
+
+DEFAULT_TEMPLATES = [
+    {
+        "code": "RFQ_INVITE",
+        "name": "RFQ Invitation Email",
+        "subject": "RFQ {{rfq_no}} — Submit Your Quote",
+        "variables": ["vendor_name", "rfq_no", "rfq_title", "deadline", "magic_link", "items_table"],
+        "body_html": """<div style="font-family: Arial, sans-serif; max-width:600px; margin:auto; color:#0f172a;">
+  <div style="background:#0f172a; color:white; padding:24px;">
+    <div style="font-size:12px; letter-spacing:3px; opacity:0.7;">PROCURIA · PROCUREMENT</div>
+    <h1 style="margin:8px 0 0; font-size:24px;">Request for Quotation</h1>
+    <div style="font-size:13px; opacity:0.8;">{{rfq_no}}</div>
+  </div>
+  <div style="padding:24px; background:#fff; border:1px solid #e5e7eb; border-top:none;">
+    <p>Hello {{vendor_name}},</p>
+    <p>You are invited to submit a quotation for the following items. Deadline: <strong>{{deadline}}</strong>.</p>
+    {{items_table}}
+    <p style="text-align:center; margin:24px 0;">
+      <a href="{{magic_link}}" style="display:inline-block; background:#002FA7; color:white; padding:12px 24px; text-decoration:none; font-weight:bold;">Submit Quote</a>
+    </p>
+    <p style="font-size:12px; color:#64748b;">This is a secure magic link. It expires in 14 days.</p>
+  </div>
+</div>"""
+    },
+    {
+        "code": "VENDOR_PORTAL",
+        "name": "Vendor Portal Access Email",
+        "subject": "PROCURIA Vendor Portal Access",
+        "variables": ["vendor_name", "magic_link"],
+        "body_html": """<div style="font-family:Arial; max-width:560px; margin:auto;">
+  <div style="background:#0f172a;color:white;padding:24px;">
+    <div style="letter-spacing:3px;font-size:12px;opacity:.7;">PROCURIA</div>
+    <h2 style="margin:8px 0 0;">Vendor Portal Access</h2>
+  </div>
+  <div style="padding:24px;border:1px solid #e5e7eb;border-top:none;">
+    <p>Hello {{vendor_name}},</p>
+    <p>Click the link below to access your vendor portal. The link expires in 14 days.</p>
+    <p><a href="{{magic_link}}" style="background:#002FA7;color:white;padding:12px 24px;text-decoration:none;display:inline-block;">Open Vendor Portal</a></p>
+  </div>
+</div>"""
+    },
+]
+
+
+@api_router.get("/email-templates", response_model=List[EmailTemplate])
+async def list_templates():
+    docs = await db.email_templates.find({}, {"_id": 0}).to_list(100)
+    return docs
+
+
+@api_router.put("/email-templates/{code}")
+async def update_template(code: str, payload: EmailTemplateUpdate):
+    upd = {**payload.model_dump(), "updated_at": now_iso()}
+    await db.email_templates.update_one({"code": code}, {"$set": upd})
+    return await db.email_templates.find_one({"code": code}, {"_id": 0})
+
+
+def render_template(tmpl: Dict[str, Any], vars_map: Dict[str, str]) -> Dict[str, str]:
+    subj = tmpl.get("subject", "")
+    body = tmpl.get("body_html", "")
+    for k, v in vars_map.items():
+        token = "{{" + k + "}}"
+        subj = subj.replace(token, str(v))
+        body = body.replace(token, str(v))
+    return {"subject": subj, "body": body}
 
 
 # Vendor portal sessions (magic link)
@@ -460,7 +560,55 @@ async def delete_vendor(vendor_id: str):
 
 # ============= MR =============
 def compute_total(items: List[Dict[str, Any]]) -> float:
-    return sum(float(i.get("quantity", 0)) * float(i.get("unit_price", 0)) for i in items)
+    return sum(_line_gross(i) for i in items)
+
+
+def _line_subtotal(it: Dict[str, Any]) -> float:
+    return float(it.get("quantity", 0)) * float(it.get("unit_price", 0))
+
+
+def _line_tax(it: Dict[str, Any]) -> float:
+    return _line_subtotal(it) * float(it.get("tax_rate", 0)) / 100
+
+
+def _line_gross(it: Dict[str, Any]) -> float:
+    return _line_subtotal(it) + _line_tax(it)
+
+
+def enrich_line_items(items: List[Dict[str, Any]]) -> Dict[str, float]:
+    """Mutate items in place to set tax_amount + total; return totals."""
+    subtotal = 0.0
+    tax_total = 0.0
+    for it in items:
+        sub = _line_subtotal(it)
+        tax = _line_tax(it)
+        it["tax_amount"] = tax
+        it["total"] = sub + tax
+        subtotal += sub
+        tax_total += tax
+    return {"subtotal": subtotal, "tax_total": tax_total, "total": subtotal + tax_total}
+
+
+# ============= AUDIT LOG =============
+async def audit_log(entity_type: str, entity_id: str, entity_no: str, action: str,
+                    actor: str, before: str = "", after: str = "",
+                    comment: str = "", metadata: Optional[Dict[str, Any]] = None):
+    doc = {
+        "id": new_id(), "entity_type": entity_type, "entity_id": entity_id,
+        "entity_no": entity_no, "action": action, "actor": actor or "System",
+        "before_status": before, "after_status": after, "comment": comment,
+        "metadata": metadata or {}, "timestamp": now_iso(),
+    }
+    await db.audit_log.insert_one(doc)
+
+
+@api_router.get("/audit-log")
+async def list_audit_log(entity_type: str = "", entity_id: str = "", limit: int = 200):
+    q: Dict[str, Any] = {}
+    if entity_type: q["entity_type"] = entity_type
+    if entity_id: q["entity_id"] = entity_id
+    docs = await db.audit_log.find(q, {"_id": 0}).sort("timestamp", -1).to_list(limit)
+    return docs
 
 
 @api_router.get("/mrs", response_model=List[MR])
@@ -661,14 +809,16 @@ async def list_prs():
 @api_router.post("/prs", response_model=PR)
 async def create_pr(payload: PRCreate):
     data = payload.model_dump()
-    for it in data["items"]:
-        it["total"] = float(it.get("quantity", 0)) * float(it.get("unit_price", 0))
-    total = compute_total(data["items"])
-    bcheck = await check_budget_for_pr({**data, "total_amount": total})
-    pr = PR(**data, pr_no=await next_seq("PR"), total_amount=total, budget_check=bcheck)
+    totals = enrich_line_items(data["items"])
+    bcheck = await check_budget_for_pr({**data, "total_amount": totals["total"]})
+    pr = PR(**data, pr_no=await next_seq("PR"),
+            subtotal=totals["subtotal"], tax_total=totals["tax_total"],
+            total_amount=totals["total"], budget_check=bcheck)
     await db.prs.insert_one(pr.model_dump())
     if pr.mr_ref:
         await db.mrs.update_one({"id": pr.mr_ref}, {"$set": {"status": "CONVERTED"}})
+    await audit_log("PR", pr.id, pr.pr_no, "CREATE", pr.requester, "", "DRAFT",
+                    metadata={"total": pr.total_amount, "currency": pr.currency})
     return pr
 
 
@@ -683,6 +833,8 @@ async def get_pr(pr_id: str):
 async def submit_pr(pr_id: str):
     pr = await db.prs.find_one({"id": pr_id}, {"_id": 0})
     if not pr: raise HTTPException(404, "PR not found")
+    if pr["status"] not in ("DRAFT", "REJECTED"):
+        raise HTTPException(400, f"Cannot submit PR in status {pr['status']}")
     rule = await find_matching_rule(pr["total_amount"], pr.get("department", ""), pr.get("category", ""))
     approvals = []
     rule_id = None
@@ -700,6 +852,8 @@ async def submit_pr(pr_id: str):
         {"id": pr_id},
         {"$set": {"status": "SUBMITTED", "approvals": approvals, "current_stage": 0, "rule_id": rule_id}}
     )
+    await audit_log("PR", pr_id, pr["pr_no"], "SUBMIT", pr.get("requester", ""),
+                    pr["status"], "SUBMITTED", metadata={"rule_id": rule_id, "stages": len(approvals)})
     return await db.prs.find_one({"id": pr_id}, {"_id": 0})
 
 
@@ -729,6 +883,10 @@ async def decide_pr(pr_id: str, payload: PRDecision):
         {"id": pr_id},
         {"$set": {"approvals": approvals, "current_stage": new_stage, "status": new_status}}
     )
+    await audit_log("PR", pr_id, pr["pr_no"],
+                    f"STAGE_{payload.decision}", payload.approver_name,
+                    "SUBMITTED", new_status, payload.comment,
+                    metadata={"stage_idx": cur, "stage_role": approvals[cur].get("role")})
     return await db.prs.find_one({"id": pr_id}, {"_id": 0})
 
 
@@ -788,7 +946,13 @@ async def submit_quote(rfq_id: str, payload: QuoteSubmit):
 
 @api_router.post("/rfqs/{rfq_id}/award")
 async def award_rfq(rfq_id: str, vendor_id: str):
+    rfq = await db.rfqs.find_one({"id": rfq_id}, {"_id": 0})
+    if not rfq: raise HTTPException(404, "RFQ not found")
     await db.rfqs.update_one({"id": rfq_id}, {"$set": {"selected_vendor_id": vendor_id, "status": "AWARDED"}})
+    vendor = await db.vendors.find_one({"id": vendor_id}, {"_id": 0})
+    await audit_log("RFQ", rfq_id, rfq.get("rfq_no", ""), "AWARD",
+                    rfq.get("issued_by", ""), rfq.get("status", ""), "AWARDED",
+                    metadata={"vendor": vendor.get("name") if vendor else vendor_id})
     return {"ok": True}
 
 
@@ -808,6 +972,8 @@ async def delete_rfq(rfq_id: str):
 async def send_rfq_emails(rfq_id: str):
     rfq = await db.rfqs.find_one({"id": rfq_id}, {"_id": 0})
     if not rfq: raise HTTPException(404, "RFQ not found")
+    tmpl = await db.email_templates.find_one({"code": "RFQ_INVITE"}, {"_id": 0})
+    if not tmpl: raise HTTPException(500, "RFQ_INVITE template not configured")
     results = []
     for vid in rfq.get("vendor_ids", []):
         vendor = await db.vendors.find_one({"id": vid}, {"_id": 0})
@@ -816,44 +982,33 @@ async def send_rfq_emails(rfq_id: str):
             continue
         token = secrets.token_urlsafe(24)
         expires = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()
-        session = {
+        await db.vendor_sessions.insert_one({
             "id": new_id(), "vendor_id": vid, "token": token,
             "email": vendor["email"], "expires_at": expires, "used": False,
-        }
-        await db.vendor_sessions.insert_one(session)
+        })
         magic = f"{APP_BASE_URL}/vendor-portal?token={token}&rfq={rfq_id}"
-        items_html = "".join([
-            f"<tr><td style='padding:8px;border:1px solid #e5e7eb;'>{it['item_name']}</td>"
-            f"<td style='padding:8px;border:1px solid #e5e7eb;text-align:right;'>{it['quantity']} {it['uom']}</td></tr>"
-            for it in rfq.get("items", [])
-        ])
-        html = f"""
-        <div style="font-family: Arial, sans-serif; max-width:600px; margin:auto; color:#0f172a;">
-          <div style="background:#0f172a; color:white; padding:24px;">
-            <div style="font-size:12px; letter-spacing:3px; opacity:0.7;">PROCURIA · PROCUREMENT</div>
-            <h1 style="margin:8px 0 0; font-size:24px;">Request for Quotation</h1>
-            <div style="font-size:13px; opacity:0.8;">{rfq.get('rfq_no')}</div>
-          </div>
-          <div style="padding:24px; background:#fff; border:1px solid #e5e7eb; border-top:none;">
-            <p>Hello {vendor.get('name')},</p>
-            <p>You are invited to submit a quotation for the following items. Deadline: <strong>{rfq.get('deadline') or 'TBD'}</strong>.</p>
-            <table style="width:100%; border-collapse:collapse; font-size:13px; margin:16px 0;">
-              <thead><tr style="background:#f9fafb;">
-                <th style="padding:8px; border:1px solid #e5e7eb; text-align:left;">Item</th>
-                <th style="padding:8px; border:1px solid #e5e7eb; text-align:right;">Quantity</th>
-              </tr></thead>
-              <tbody>{items_html}</tbody>
-            </table>
-            <p style="text-align:center; margin:24px 0;">
-              <a href="{magic}" style="display:inline-block; background:#002FA7; color:white; padding:12px 24px; text-decoration:none; font-weight:bold;">Submit Quote</a>
-            </p>
-            <p style="font-size:12px; color:#64748b;">This is a secure magic link. It expires in 14 days.</p>
-          </div>
-        </div>
-        """
-        send = await send_email_safe(vendor["email"], f"RFQ {rfq.get('rfq_no')} — Submit Your Quote", html)
+        items_table = "<table style='width:100%; border-collapse:collapse; font-size:13px; margin:16px 0;'>"
+        items_table += "<thead><tr style='background:#f9fafb;'><th style='padding:8px; border:1px solid #e5e7eb; text-align:left;'>Item</th><th style='padding:8px; border:1px solid #e5e7eb; text-align:right;'>Quantity</th></tr></thead><tbody>"
+        for it in rfq.get("items", []):
+            items_table += (
+                f"<tr><td style='padding:8px;border:1px solid #e5e7eb;'>{it['item_name']}</td>"
+                f"<td style='padding:8px;border:1px solid #e5e7eb;text-align:right;'>{it['quantity']} {it['uom']}</td></tr>"
+            )
+        items_table += "</tbody></table>"
+        rendered = render_template(tmpl, {
+            "vendor_name": vendor.get("name", ""),
+            "rfq_no": rfq.get("rfq_no", ""),
+            "rfq_title": rfq.get("title", ""),
+            "deadline": rfq.get("deadline") or "TBD",
+            "magic_link": magic,
+            "items_table": items_table,
+        })
+        send = await send_email_safe(vendor["email"], rendered["subject"], rendered["body"])
         results.append({"vendor_id": vid, "vendor_name": vendor["name"], "email": vendor["email"], "result": send})
     await db.rfqs.update_one({"id": rfq_id}, {"$set": {"email_sent_at": now_iso(), "status": "SENT"}})
+    await audit_log("RFQ", rfq_id, rfq.get("rfq_no", ""), "SEND_EMAILS",
+                    rfq.get("issued_by", ""), rfq.get("status", ""), "SENT",
+                    metadata={"recipients": len([r for r in results if "skipped" not in r])})
     return {"sent": results}
 
 
@@ -870,20 +1025,13 @@ async def request_vendor_link(vendor_id: str):
         "email": vendor["email"], "expires_at": expires, "used": False,
     })
     magic = f"{APP_BASE_URL}/vendor-portal?token={token}"
-    html = f"""
-    <div style="font-family:Arial; max-width:560px; margin:auto;">
-      <div style="background:#0f172a;color:white;padding:24px;">
-        <div style="letter-spacing:3px;font-size:12px;opacity:.7;">PROCURIA</div>
-        <h2 style="margin:8px 0 0;">Vendor Portal Access</h2>
-      </div>
-      <div style="padding:24px;border:1px solid #e5e7eb;border-top:none;">
-        <p>Hello {vendor.get('name')},</p>
-        <p>Click the link below to access your vendor portal. The link expires in 14 days.</p>
-        <p><a href="{magic}" style="background:#002FA7;color:white;padding:12px 24px;text-decoration:none;display:inline-block;">Open Vendor Portal</a></p>
-      </div>
-    </div>
-    """
-    res = await send_email_safe(vendor["email"], "PROCURIA Vendor Portal Access", html)
+    tmpl = await db.email_templates.find_one({"code": "VENDOR_PORTAL"}, {"_id": 0})
+    if tmpl:
+        rendered = render_template(tmpl, {"vendor_name": vendor.get("name", ""), "magic_link": magic})
+        res = await send_email_safe(vendor["email"], rendered["subject"], rendered["body"])
+    else:
+        res = await send_email_safe(vendor["email"], "PROCURIA Vendor Portal Access",
+                                    f'<p>Open: <a href="{magic}">{magic}</a></p>')
     return {"sent": res, "magic_link": magic}
 
 
@@ -926,17 +1074,63 @@ async def list_pos():
 @api_router.post("/pos", response_model=PO)
 async def create_po(payload: POCreate):
     data = payload.model_dump()
-    for it in data["items"]:
-        it["total"] = float(it.get("quantity", 0)) * float(it.get("unit_price", 0))
-    total = compute_total(data["items"])
+    totals = enrich_line_items(data["items"])
     if not data.get("vendor_name"):
         v = await db.vendors.find_one({"id": data["vendor_id"]}, {"_id": 0})
         data["vendor_name"] = v["name"] if v else "Unknown"
-    po = PO(**data, po_no=await next_seq("PO"), total_amount=total)
+    po = PO(**data, po_no=await next_seq("PO"),
+            subtotal=totals["subtotal"], tax_total=totals["tax_total"],
+            total_amount=totals["total"])
     await db.pos.insert_one(po.model_dump())
     if po.rfq_ref:
         await db.rfqs.update_one({"id": po.rfq_ref}, {"$set": {"status": "CLOSED"}})
+    await audit_log("PO", po.id, po.po_no, "CREATE", po.issued_by, "", "DRAFT",
+                    metadata={"vendor": po.vendor_name, "total": po.total_amount, "currency": po.currency})
     return po
+
+
+@api_router.get("/pos/{po_id}/suggest-invoice")
+async def suggest_invoice(po_id: str):
+    po = await db.pos.find_one({"id": po_id}, {"_id": 0})
+    if not po: raise HTTPException(404, "PO not found")
+    # Aggregate accepted qty from GRNs
+    grns = await db.grns.find({"po_ref": po_id}, {"_id": 0}).to_list(1000)
+    accepted_map: Dict[str, float] = {}
+    for g in grns:
+        for it in g.get("items", []):
+            accepted_map[it["item_id"]] = accepted_map.get(it["item_id"], 0) + float(it.get("accepted_qty", 0))
+
+    # Already-invoiced qty
+    invoices = await db.invoices.find({"po_ref": po_id, "status": {"$ne": "MISMATCH"}}, {"_id": 0}).to_list(1000)
+    invoiced_map: Dict[str, float] = {}
+    for inv in invoices:
+        for it in inv.get("items", []):
+            invoiced_map[it["item_id"]] = invoiced_map.get(it["item_id"], 0) + float(it.get("quantity", 0))
+
+    # Build suggested invoice lines: invoice billable = min(accepted, ordered) - already invoiced
+    suggested = []
+    can_invoice = False
+    for po_it in po.get("items", []):
+        ordered = float(po_it.get("quantity", 0))
+        accepted = accepted_map.get(po_it["item_id"], 0)
+        invoiced = invoiced_map.get(po_it["item_id"], 0)
+        billable = max(min(accepted, ordered) - invoiced, 0)
+        if billable > 0:
+            can_invoice = True
+        suggested.append({
+            **po_it,
+            "quantity": billable,
+            "tax_rate": po_it.get("tax_rate", 0),
+        })
+    enrich_line_items(suggested)
+    return {
+        "po_id": po_id, "po_no": po.get("po_no"),
+        "vendor_id": po.get("vendor_id"), "vendor_name": po.get("vendor_name"),
+        "currency": po.get("currency", "USD"),
+        "can_invoice": can_invoice,
+        "suggested_items": suggested,
+        "grn_count": len(grns), "invoice_count": len(invoices),
+    }
 
 
 @api_router.get("/pos/{po_id}", response_model=PO)
@@ -948,7 +1142,11 @@ async def get_po(po_id: str):
 
 @api_router.patch("/pos/{po_id}/status", response_model=PO)
 async def update_po_status(po_id: str, payload: StatusUpdate):
+    po = await db.pos.find_one({"id": po_id}, {"_id": 0})
+    if not po: raise HTTPException(404, "PO not found")
     await db.pos.update_one({"id": po_id}, {"$set": {"status": payload.status}})
+    await audit_log("PO", po_id, po["po_no"], "STATUS_CHANGE", "",
+                    po.get("status", ""), payload.status, payload.comment)
     return await db.pos.find_one({"id": po_id}, {"_id": 0})
 
 
@@ -983,6 +1181,10 @@ async def create_grn(payload: GRNCreate):
             received_total += float(it.get("received_qty", 0))
     new_status = "RECEIVED" if received_total >= total_ordered else "PARTIALLY_RECEIVED"
     await db.pos.update_one({"id": payload.po_ref}, {"$set": {"status": new_status}})
+    await audit_log("GRN", grn.id, grn.grn_no, "CREATE", grn.received_by, "", "RECEIVED",
+                    metadata={"po_no": grn.po_no, "items": len(grn.items)})
+    await audit_log("PO", po["id"], po["po_no"], "STATUS_CHANGE", grn.received_by,
+                    po.get("status", ""), new_status, metadata={"via": "GRN", "grn_no": grn.grn_no})
     return grn
 
 
@@ -1010,14 +1212,24 @@ async def create_invoice(payload: InvoiceCreate):
     po = await db.pos.find_one({"id": payload.po_ref}, {"_id": 0})
     if not po: raise HTTPException(404, "PO not found")
     data = payload.model_dump()
-    for it in data["items"]:
-        it["total"] = float(it.get("quantity", 0)) * float(it.get("unit_price", 0))
+    totals = enrich_line_items(data["items"])
+    inv_currency = data.pop("currency", None) or po.get("currency", "USD")
     inv = Invoice(
-        **data, total_amount=compute_total(data["items"]),
+        **data, subtotal=totals["subtotal"], tax_total=totals["tax_total"],
+        total_amount=totals["total"],
         po_no=po.get("po_no", ""), vendor_id=po.get("vendor_id", ""),
         vendor_name=po.get("vendor_name", ""),
+        currency=inv_currency,
     )
     await db.invoices.insert_one(inv.model_dump())
+    await audit_log("INVOICE", inv.id, inv.invoice_no, "CREATE", "", "", "PENDING",
+                    metadata={"po_no": inv.po_no, "total": inv.total_amount})
+    # Auto-run match
+    try:
+        await match_invoice(inv.id)
+        inv = Invoice(**(await db.invoices.find_one({"id": inv.id}, {"_id": 0})))
+    except Exception:
+        logging.exception("auto-match failed")
     return inv
 
 
@@ -1036,7 +1248,6 @@ async def match_invoice(inv_id: str, tolerance_pct: float = 5.0):
     if not po: raise HTTPException(404, "Linked PO not found")
     grns = await db.grns.find({"po_ref": inv["po_ref"]}, {"_id": 0}).to_list(1000)
 
-    # Aggregate GRN received qty per item
     received_map: Dict[str, float] = {}
     for g in grns:
         for ri in g.get("items", []):
@@ -1052,13 +1263,11 @@ async def match_invoice(inv_id: str, tolerance_pct: float = 5.0):
         grn_qty = received_map.get(inv_item["item_id"], 0)
         inv_qty = float(inv_item.get("quantity", 0))
         inv_price = float(inv_item.get("unit_price", 0))
-
         qty_match_po = abs(inv_qty - po_qty) <= max(po_qty * tolerance_pct / 100, 0)
-        qty_match_grn = abs(inv_qty - grn_qty) <= max(grn_qty * tolerance_pct / 100, 0.01)
+        qty_match_grn = grn_qty > 0 and abs(inv_qty - grn_qty) <= max(grn_qty * tolerance_pct / 100, 0)
         price_match = abs(inv_price - po_price) <= max(po_price * tolerance_pct / 100, 0)
         line_match = qty_match_po and qty_match_grn and price_match
-        if not line_match:
-            overall_match = False
+        if not line_match: overall_match = False
         lines.append({
             "item_id": inv_item["item_id"], "item_name": inv_item.get("item_name"),
             "po_qty": po_qty, "grn_qty": grn_qty, "invoice_qty": inv_qty,
@@ -1081,12 +1290,19 @@ async def match_invoice(inv_id: str, tolerance_pct: float = 5.0):
         {"id": inv_id},
         {"$set": {"match_result": result, "matched_at": now_iso(), "status": new_status}}
     )
+    await audit_log("INVOICE", inv_id, inv["invoice_no"], "MATCH", "",
+                    inv.get("status", ""), new_status,
+                    metadata={"overall_match": result["overall_match"], "tolerance_pct": tolerance_pct})
     return {**result, "status": new_status}
 
 
 @api_router.patch("/invoices/{inv_id}/pay")
 async def pay_invoice(inv_id: str):
+    inv = await db.invoices.find_one({"id": inv_id}, {"_id": 0})
+    if not inv: raise HTTPException(404, "Invoice not found")
     await db.invoices.update_one({"id": inv_id}, {"$set": {"status": "PAID"}})
+    await audit_log("INVOICE", inv_id, inv["invoice_no"], "PAY", "",
+                    inv.get("status", ""), "PAID")
     return {"ok": True}
 
 
@@ -1298,8 +1514,14 @@ async def ai_chat(payload: AIMessage):
 @api_router.post("/seed")
 async def seed_data():
     for col in ["items", "vendors", "mrs", "prs", "rfqs", "pos", "grns",
-                "counters", "approval_rules", "budgets", "invoices", "vendor_sessions"]:
+                "counters", "approval_rules", "budgets", "invoices", "vendor_sessions",
+                "audit_log", "email_templates"]:
         await db[col].delete_many({})
+
+    # Seed email templates first
+    for t in DEFAULT_TEMPLATES:
+        tmpl = EmailTemplate(**t)
+        await db.email_templates.insert_one(tmpl.model_dump())
 
     sample_items = [
         {"code": "ITM-LAP01", "name": "Dell Latitude 5440 Laptop", "category": "IT Hardware", "uom": "EA", "unit_price": 1200, "stock": 25, "description": "14-inch business laptop"},
@@ -1413,7 +1635,7 @@ async def seed_data():
 
     return {"ok": True, "items": len(items_full), "vendors": len(vendors_full),
             "mrs": 1, "prs": 1, "rfqs": 1, "pos": 1, "approval_rules": len(rules),
-            "budgets": len(sample_budgets)}
+            "budgets": len(sample_budgets), "email_templates": len(DEFAULT_TEMPLATES)}
 
 
 # Mount
