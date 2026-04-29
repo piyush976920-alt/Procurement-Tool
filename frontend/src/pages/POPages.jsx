@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, fmtMoney, fmtDate } from "../lib/procurement";
+import { api, fmtMoney, fmtDate, API } from "../lib/procurement";
 import { useRole } from "../lib/RoleContext";
 import { PageHeader, Section, Btn, Input, Select, Label, Textarea, EmptyState } from "../components/UI";
 import { StatusBadge } from "../components/StatusBadge";
 import LineItemsEditor from "../components/LineItemsEditor";
-import { Plus, ArrowRight, ArrowLeft } from "@phosphor-icons/react";
+import { Plus, ArrowRight, ArrowLeft, FilePdf } from "@phosphor-icons/react";
 import { toast, Toaster } from "sonner";
 
 export function POListPage() {
@@ -135,6 +135,9 @@ export function PODetailPage() {
         actions={
           <>
             <StatusBadge status={po.status}/>
+            <a href={`${API}/pos/${id}/pdf`} target="_blank" rel="noreferrer">
+              <Btn variant="outline" data-testid="po-pdf-btn"><FilePdf size={14} weight="bold" className="inline mr-1"/>PDF</Btn>
+            </a>
             {po.status === "DRAFT" && <Btn variant="success" onClick={() => setStatus("APPROVED")} data-testid="approve-po">Approve</Btn>}
             {po.status === "APPROVED" && <Btn onClick={() => setStatus("SENT")} data-testid="send-po">Mark as Sent</Btn>}
             {(po.status === "SENT" || po.status === "APPROVED" || po.status === "PARTIALLY_RECEIVED") && (

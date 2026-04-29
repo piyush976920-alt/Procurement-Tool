@@ -4,7 +4,8 @@ import { useRole } from "../lib/RoleContext";
 import { ROLES } from "../lib/procurement";
 import {
   House, Package, Storefront, ClipboardText, FileText, ChatsCircle,
-  Receipt, ShoppingCart, ChartLine, SignOut, Sparkle
+  Receipt, ShoppingCart, ChartLine, SignOut, Sparkle, ListChecks,
+  Wallet, FileMagnifyingGlass
 } from "@phosphor-icons/react";
 
 const navItems = [
@@ -16,6 +17,9 @@ const navItems = [
   { to: "/rfq", label: "RFQs", icon: ChatsCircle, roles: ["admin","procurement","vendor"] },
   { to: "/po", label: "Purchase Orders", icon: ShoppingCart, roles: ["admin","procurement","vendor"] },
   { to: "/grn", label: "Goods Receipts", icon: Receipt, roles: ["admin","procurement"] },
+  { to: "/invoices", label: "Invoices · 3-Way Match", icon: FileMagnifyingGlass, roles: ["admin","procurement","approver"] },
+  { to: "/budgets", label: "Budgets", icon: Wallet, roles: ["admin","approver","procurement"] },
+  { to: "/approval-matrix", label: "Approval Matrix", icon: ListChecks, roles: ["admin"] },
   { to: "/reports", label: "Reports", icon: ChartLine, roles: ["admin","procurement","approver"] },
 ];
 

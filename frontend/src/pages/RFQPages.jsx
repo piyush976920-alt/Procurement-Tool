@@ -213,7 +213,16 @@ export function RFQDetailPage() {
       <PageHeader
         subtitle={`RFQ · ${rfq.rfq_no}`}
         title={rfq.title}
-        actions={<><StatusBadge status={rfq.status}/></>}
+        actions={
+          <>
+            <StatusBadge status={rfq.status}/>
+            <Btn variant="outline" onClick={async () => {
+              const res = await api.post(`/rfqs/${id}/send-emails`);
+              toast.success(`Emails sent to ${res.data.sent.length} vendor(s)`);
+              load();
+            }} data-testid="send-emails-btn">Send Email to Vendors</Btn>
+          </>
+        }
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

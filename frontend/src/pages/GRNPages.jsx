@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, fmtMoney, fmtDate } from "../lib/procurement";
+import { api, fmtMoney, fmtDate, API } from "../lib/procurement";
 import { useRole } from "../lib/RoleContext";
 import { PageHeader, Section, Btn, Input, Select, Label, Textarea, EmptyState } from "../components/UI";
 import { StatusBadge } from "../components/StatusBadge";
-import { Plus, ArrowLeft } from "@phosphor-icons/react";
+import { Plus, ArrowLeft, FilePdf } from "@phosphor-icons/react";
 import { toast, Toaster } from "sonner";
 
 export function GRNListPage() {
@@ -20,7 +20,7 @@ export function GRNListPage() {
       <div className="bg-white border border-slate-200">
         {list.length === 0 ? <EmptyState title="No receipts yet" hint="GRNs are recorded against open POs"/> : (
           <table className="w-full swiss-table">
-            <thead><tr><th>GRN No.</th><th>PO No.</th><th>Vendor</th><th>Received By</th><th>Date</th><th>Condition</th><th>Status</th></tr></thead>
+            <thead><tr><th>GRN No.</th><th>PO No.</th><th>Vendor</th><th>Received By</th><th>Date</th><th>Condition</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {list.map((g) => (
                 <tr key={g.id} data-testid={`grn-row-${g.grn_no}`}>
@@ -31,6 +31,11 @@ export function GRNListPage() {
                   <td>{fmtDate(g.received_date)}</td>
                   <td>{g.overall_condition}</td>
                   <td><StatusBadge status={g.status}/></td>
+                  <td className="text-right">
+                    <a href={`${API}/grns/${g.id}/pdf`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-[#002FA7] hover:underline" data-testid={`grn-pdf-${g.grn_no}`}>
+                      <FilePdf size={12} weight="bold"/>PDF
+                    </a>
+                  </td>
                 </tr>
               ))}
             </tbody>

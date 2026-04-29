@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "../lib/procurement";
 import { PageHeader, Section, Btn, Input, Select, Label, EmptyState } from "../components/UI";
 import { StatusBadge } from "../components/StatusBadge";
-import { Pencil, Trash, Plus, X, Star } from "@phosphor-icons/react";
+import { Pencil, Trash, Plus, X, Star, EnvelopeSimple } from "@phosphor-icons/react";
 import { toast, Toaster } from "sonner";
 
 const BLANK = { code: "", name: "", email: "", phone: "", address: "", category: "General", rating: 4, status: "ACTIVE" };
@@ -74,6 +74,7 @@ export default function VendorsPage() {
                   </td>
                   <td><StatusBadge status={v.status}/></td>
                   <td className="text-right">
+                    <button onClick={() => sendLink(v.id)} className="p-1.5 hover:bg-blue-50 text-blue-700" title="Send magic link" data-testid={`send-link-${v.code}`}><EnvelopeSimple size={14} weight="bold"/></button>
                     <button onClick={() => { setEdit(v); setForm(v); setOpen(true); }} className="p-1.5 hover:bg-slate-100"><Pencil size={14} weight="bold"/></button>
                     <button onClick={() => remove(v.id)} className="p-1.5 hover:bg-red-50 text-red-600"><Trash size={14} weight="bold"/></button>
                   </td>

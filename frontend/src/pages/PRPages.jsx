@@ -68,7 +68,7 @@ export function PRFormPage() {
   const [items, setItems] = useState([]);
   const [catalog, setCatalog] = useState([]);
   const [form, setForm] = useState({
-    title: "", requester: userName || "", department: "Engineering", approver: "Michael Chen", notes: "", mr_ref: mrRef || null
+    title: "", requester: userName || "", department: "Engineering", category: "IT Hardware", cost_center: "", notes: "", mr_ref: mrRef || null
   });
 
   useEffect(() => {
@@ -101,9 +101,14 @@ export function PRFormPage() {
       <div className="bg-white border border-slate-200 p-6 grid grid-cols-2 gap-4 mb-6">
         <div className="col-span-2"><Label>Title</Label><Input value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} data-testid="pr-title"/></div>
         <div><Label>Requester</Label><Input value={form.requester} onChange={(e) => setForm({...form, requester: e.target.value})}/></div>
-        <div><Label>Approver</Label><Input value={form.approver} onChange={(e) => setForm({...form, approver: e.target.value})}/></div>
         <div><Label>Department</Label><Input value={form.department} onChange={(e) => setForm({...form, department: e.target.value})}/></div>
-        <div><Label>MR Reference</Label><Input value={form.mr_ref || ""} onChange={(e) => setForm({...form, mr_ref: e.target.value})} placeholder="(optional)"/></div>
+        <div><Label>Category</Label>
+          <Select value={form.category} onChange={(e) => setForm({...form, category: e.target.value})}>
+            {["General","IT Hardware","Furniture","Stationery","Accessories","Safety","Services","Raw Materials"].map(c => <option key={c}>{c}</option>)}
+          </Select>
+        </div>
+        <div><Label>Cost Center</Label><Input value={form.cost_center} onChange={(e) => setForm({...form, cost_center: e.target.value})} placeholder="(optional)"/></div>
+        <div className="col-span-2"><Label>MR Reference</Label><Input value={form.mr_ref || ""} onChange={(e) => setForm({...form, mr_ref: e.target.value})} placeholder="(optional)"/></div>
         <div className="col-span-2"><Label>Notes</Label><Textarea rows="3" value={form.notes} onChange={(e) => setForm({...form, notes: e.target.value})}/></div>
       </div>
 
@@ -117,18 +122,27 @@ export function PRDetailPage() {
   const navigate = useNavigate();
   const [pr, setPR] = useState(null);
   const [comment, setComment] = useState("");
+  const { userName } = useRole();
 
   const load = async () => setPR((await api.get(`/prs/${id}`)).data);
   useEffect(() => { load(); }, [id]);
 
   if (!pr) return <Section><div>Loading…</div></Section>;
 
-  const act = async (status) => {
-    await api.patch(`/prs/${id}/status`, { status, comment });
-    toast.success(`Status: ${status}`);
+  const submitForApproval = async () => {
+    await api.post(`/prs/${id}/submit`);
+    toast.success("Submitted for approval");
+    load();
+  };
+
+  const decide = async (decision) => {
+    await api.post(`/prs/${id}/decide`, { decision, approver_name: userName, comment });
+    toast.success(`${decision === "APPROVE" ? "Approved" : "Rejected"} stage`);
     setComment("");
     load();
   };
+
+  const bc = pr.budget_check || {};
 
   return (
     <Section>
@@ -140,7 +154,7 @@ export function PRDetailPage() {
         actions={
           <>
             <StatusBadge status={pr.status}/>
-            {pr.status === "DRAFT" && <Btn onClick={() => act("SUBMITTED")} data-testid="submit-pr">Submit for Approval</Btn>}
+            {pr.status === "DRAFT" && <Btn onClick={submitForApproval} data-testid="submit-pr">Submit for Approval</Btn>}
             {pr.status === "APPROVED" && <Btn onClick={() => navigate(`/rfq/new?prRef=${id}`)} data-testid="issue-rfq">Issue RFQ <ArrowRight size={14} weight="bold" className="inline ml-1"/></Btn>}
           </>
         }
@@ -148,26 +162,48 @@ export function PRDetailPage() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <Detail label="Requester" val={pr.requester}/>
-        <Detail label="Approver" val={pr.approver}/>
         <Detail label="Department" val={pr.department}/>
+        <Detail label="Category" val={pr.category}/>
         <Detail label="Total Amount" val={fmtMoney(pr.total_amount)}/>
       </div>
 
-      {pr.status === "SUBMITTED" && (
-        <div className="bg-amber-50 border border-amber-300 p-4 mb-6">
-          <div className="label-mini text-amber-700 mb-2">Approval Required</div>
-          <Textarea rows="2" placeholder="Approval comment (optional)…" value={comment} onChange={(e) => setComment(e.target.value)} className="mb-3"/>
-          <div className="flex gap-2">
-            <Btn variant="success" onClick={() => act("APPROVED")} data-testid="approve-pr">Approve</Btn>
-            <Btn variant="danger" onClick={() => act("REJECTED")} data-testid="reject-pr">Reject</Btn>
+      {bc.applicable && (
+        <div className={`border p-4 mb-6 ${bc.exceeds ? "bg-red-50 border-red-300" : "bg-emerald-50 border-emerald-300"}`}>
+          <div className="label-mini mb-1">{bc.budget_name} · Budget Check</div>
+          <div className="text-sm">
+            {bc.exceeds ? <span className="text-red-700 font-semibold">EXCEEDS BUDGET</span> : <span className="text-emerald-700 font-semibold">WITHIN BUDGET</span>}
+            {" — "}
+            <span className="tnum">{fmtMoney(bc.used_after)} of {fmtMoney(bc.limit)}</span> after this PR ({fmtMoney(bc.remaining_after)} {bc.exceeds ? "over" : "remaining"})
           </div>
         </div>
       )}
 
-      {pr.approval_comment && (
-        <div className="bg-white border border-slate-200 p-4 mb-6">
-          <div className="label-mini mb-1">Approver Comment</div>
-          <div className="text-sm">{pr.approval_comment}</div>
+      {pr.approvals?.length > 0 && (
+        <div className="bg-white border border-slate-200 mb-6">
+          <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 label-mini">Approval Pipeline</div>
+          <div className="p-4 space-y-2">
+            {pr.approvals.map((a, i) => (
+              <div key={i} className={`flex items-center gap-3 p-3 border ${i === pr.current_stage && pr.status === "SUBMITTED" ? "border-amber-400 bg-amber-50" : "border-slate-200"}`} data-testid={`stage-${i}`}>
+                <div className="font-mono text-xs text-slate-500 w-12">#{i + 1}</div>
+                <div className="flex-1">
+                  <div className="font-semibold">{a.role}</div>
+                  <div className="text-xs text-slate-500">{a.approver_name || "—"}{a.comment ? ` · ${a.comment}` : ""}</div>
+                </div>
+                <StatusBadge status={a.status}/>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {pr.status === "SUBMITTED" && pr.approvals?.[pr.current_stage] && (
+        <div className="bg-amber-50 border border-amber-300 p-4 mb-6">
+          <div className="label-mini text-amber-700 mb-2">Decision Required — Stage #{pr.current_stage + 1} · {pr.approvals[pr.current_stage].role}</div>
+          <Textarea rows="2" placeholder="Comment (optional)…" value={comment} onChange={(e) => setComment(e.target.value)} className="mb-3"/>
+          <div className="flex gap-2">
+            <Btn variant="success" onClick={() => decide("APPROVE")} data-testid="approve-pr">Approve</Btn>
+            <Btn variant="danger" onClick={() => decide("REJECT")} data-testid="reject-pr">Reject</Btn>
+          </div>
         </div>
       )}
 

@@ -13,6 +13,10 @@ import { RFQListPage, RFQFormPage, RFQDetailPage } from "@/pages/RFQPages";
 import { POListPage, POFormPage, PODetailPage } from "@/pages/POPages";
 import { GRNListPage, GRNFormPage } from "@/pages/GRNPages";
 import ReportsPage from "@/pages/ReportsPage";
+import ApprovalMatrixPage from "@/pages/ApprovalMatrixPage";
+import BudgetsPage from "@/pages/BudgetsPage";
+import { InvoiceListPage, InvoiceFormPage, InvoiceDetailPage } from "@/pages/InvoicePages";
+import VendorPortalPage from "@/pages/VendorPortalPage";
 
 const Protected = ({ children }) => {
   const { role } = useRole();
@@ -24,6 +28,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<RoleSelect />} />
+      <Route path="/vendor-portal" element={<VendorPortalPage />} />
       <Route element={<Protected><AppShell /></Protected>}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/items" element={<ItemsPage />} />
@@ -42,6 +47,11 @@ function AppRoutes() {
         <Route path="/po/:id" element={<PODetailPage />} />
         <Route path="/grn" element={<GRNListPage />} />
         <Route path="/grn/new" element={<GRNFormPage />} />
+        <Route path="/invoices" element={<InvoiceListPage />} />
+        <Route path="/invoices/new" element={<InvoiceFormPage />} />
+        <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
+        <Route path="/budgets" element={<BudgetsPage />} />
+        <Route path="/approval-matrix" element={<ApprovalMatrixPage />} />
         <Route path="/reports" element={<ReportsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
